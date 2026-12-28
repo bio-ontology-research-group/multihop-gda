@@ -37,28 +37,25 @@ All asserted answers for each canonical input are merged across processed ontolo
 
 Curriculum selection is a downstream step, not hardcoded in the compiler: inventory every supported pattern, then select e.g. all 1p/pip/ppip queries while retaining all groups for masks. New Scala counts need not match the earlier Python XML prototype: OWLAPI expression/import handling and exhaustive named-equivalence taxonomy are explicitly different. The Python prototype and historical recovery files remain unchanged.
 
-## Local compile only
+## Compile with explicit dependencies
 
-The current local mOWL build uses Scala 2.11.12 / OWLAPI 4.5.22. Dependencies were already cached; no installation, network download or tests are needed. Reproduce from the repository root after setting `MOWL_LIB_DIR` to your existing mOWL `lib` directory. Choose a fresh classes directory (change the example name if it already exists):
+The reference build uses Scala 2.11.12 and OWLAPI 4.5.22. Supply the dependency
+jars from the compatible mOWL build and the three Scala compiler jars explicitly;
+no user-specific package cache is assumed. A mOWL package version is not pinned
+here, so preserve and compare the dependency hashes in the build receipt.
 
-```python
-from pathlib import Path
-import os
-import subprocess
-cache = Path.home() / '.cache/coursier/v1/https/repo1.maven.org/maven2/org/scala-lang'
-compiler = [str(next((cache / name / '2.11.12').glob('*.jar')))
-            for name in ('scala-compiler', 'scala-library', 'scala-reflect')]
-lib_dir = Path(os.environ['MOWL_LIB_DIR'])
-libs = ':'.join(str(p) for p in sorted(lib_dir.glob('*.jar')))
-if not libs:
-    raise RuntimeError('MOWL_LIB_DIR must contain the local mOWL dependency jars')
-out = Path('build/query-projector-local/classes')
-out.mkdir(parents=True, exist_ok=False)
-subprocess.run(['java', '-Dscala.usejavacp=true', '-cp', ':'.join(compiler),
-                'scala.tools.nsc.Main', '-classpath', libs, '-d', str(out),
-                'code/projector/src/main/scala/org/mowl/Projectors/QueryProjector.scala'],
-               check=True)
+```bash
+python code/projector/compile_query_projector.py \
+  --mowl-lib /path/to/mowl/lib \
+  --scala-classpath /path/to/scala-compiler.jar:/path/to/scala-library.jar:/path/to/scala-reflect.jar \
+  --output-dir build/query-projector-new
 ```
+
+The output directory must not exist. The command writes `QueryProjector.jar` and
+`JAR_RECEIPT.json`, including source, jar and dependency hashes. Both `java` and
+`jar` must be on PATH. The exporter checks the source and jar hashes; this build
+receipt does not establish numerical equivalence of newly exported banks.
+`compile_projector.sh` remains the separate legacy GDA triple-projector builder.
 
 For later mOWL integration, compile this source in the gateway alongside its existing Scala/OWLAPI dependencies and expose this standalone result API through JPype. No existing mOWL source or jar is modified by this implementation.
 

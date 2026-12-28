@@ -1,3 +1,12 @@
+# Current entry points
+
+The current paper uses `code/clmpt_suite` for gene queries and
+`code/embedpvp_transfer` with `code/embedpvp_baselines` for patient variants.
+`code/projector/QueryProjector` is documented in
+[the query projection guide](../code/projector/QUERY_PROJECTOR.md).
+See [current reproduction](multihop-reproduction.md) before using the older layout
+and migration record below.
+
 # Code layout
 
 Active tools live under `code/`. This map records their current and former

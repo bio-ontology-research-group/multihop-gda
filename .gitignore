@@ -240,3 +240,16 @@ rq2_notes.txt
 data/compositional-gda/
 scripts/compositional/*.slurm
 scripts/compositional/site.json
+
+# Local reports, agent instructions and execution artifacts
+/notes/
+/CLAUDE.md
+/AGENTS.md
+/.agents/
+/.codex/
+.venv-*/
+/code/clmpt_suite/reporting/completion_watch.py
+/code/clmpt_suite/reporting/production_watch.py
+/data/*-20[0-9][0-9][0-9][0-9][0-9][0-9]*/
+/literature/
+/resources/

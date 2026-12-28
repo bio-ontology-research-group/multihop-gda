@@ -1,12 +1,12 @@
 # CLMPT suite: query-stage engine
 
 Trains the CLMPT query model on top of a pretrained ComplEx initializer, evaluates on validation
-cases at fixed intervals, and keeps raw and calibrated checkpoint selections separate. No result
-in this repository has been produced by this package yet.
+cases at fixed intervals, and keeps raw and calibrated checkpoint selections separate. Run completion is established by each retained campaign receipt, not this guide.
 
 ## Setup
 
-Python with PyTorch (CUDA) and NumPy. Place the four official CLMPT source files in `references/`
+Use the pinned PyTorch/NumPy versions in the root `requirements-clmpt.txt`
+with Python 3.11 and a suitable CUDA driver. Place the four official CLMPT source files in `references/`
 (`official-clmpt.py`, `official-complex.py`, `official-transformer.py`, `official-training.py`).
 They are not distributed here because the upstream repository has no license; the trainer checks
 their sha256 against `protocols/suite-query-v1.json`.
@@ -31,7 +31,7 @@ encoders that share a sampler seed.
 ## Commands
 
 ```
-cd code
+cd code/clmpt_suite/query/code
 python make_config.py build --protocol ../protocols/suite-query-v1.json --purpose hpo_screen ... --output run.json
 python make_config.py validate --config run.json --output run-validation.json
 python train.py --config run.json --output RUN_DIR [--allocation-stop-at UNIXTIME]

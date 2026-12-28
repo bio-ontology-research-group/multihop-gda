@@ -35,7 +35,7 @@ def get_mean_and_std(sweep_id, metrics):
 def print_as_tex(stats):
     string = ""
     for metric, stat in stats.items():
-        string += f"{stat['mean']:.2f}\std{{{stat['std']:.2f}}} & "
+        string += f"{stat['mean']:.2f}\\std{{{stat['std']:.2f}}} & "
     string = string[:-2] + " \\\\"
     print(string)
         

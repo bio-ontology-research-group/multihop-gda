@@ -251,11 +251,11 @@ def commands(args, value):
         '# Coordinator commands for the production deployment (generated; not executed by the ops worker)', '',
         'Bundle: `%s`, source revision `%s`.' % (q(str(Path(args.prod) / 'bundle' / 'BUNDLE.json')), revision), '',
         '## Source checkouts (separate from the frozen HPO checkout)', '', '```bash',
-        'orixlogin "git clone --single-branch <remote> ~/Git/link-gda-clmpt-suite-prod && git -C ~/Git/link-gda-clmpt-suite-prod checkout %s"' % revision,
-        'ssh zhapacfp@glogin.ibex.kaust.edu.sa "git clone --single-branch <remote> /ibex/user/zhapacfp/link-gda-clmpt-suite-prod-src && git -C /ibex/user/zhapacfp/link-gda-clmpt-suite-prod-src checkout %s"' % revision,
+        'ssh <pretrain-host> "git clone --single-branch <remote> <pretrain-source> && git -C <pretrain-source> checkout %s"' % revision,
+        'ssh <query-host> "git clone --single-branch <remote> <query-source> && git -C <query-source> checkout %s"' % revision,
         '```', '', '## Inputs (v3 root only, without work/; COMPLETE hashes are re-verified by campaign.py stage)', '', '```bash',
-        'rsync -a --exclude work/ %s/ zhapacfp@orix-login.kaust.edu.sa:/mnt/data/u/zhapacfp/link-gda/inputs/clmpt-suite-inputs-20261123-v3/   # graphs (Orix needs graphs/, bases/, excluded/)' % V3,
-        'rsync -a --exclude work/ --exclude graphs/ %s/ zhapacfp@glogin.ibex.kaust.edu.sa:/ibex/user/zhapacfp/link-gda-clmpt-suite-inputs-20261123-v3/   # banks and TEST only' % V3,
+        'rsync -a --exclude work/ %s/ <pretrain-host>:<pretrain-inputs>/   # graphs (Orix needs graphs/, bases/, excluded/)' % V3,
+        'rsync -a --exclude work/ --exclude graphs/ %s/ <query-host>:<query-inputs>/   # banks and TEST only' % V3,
         '```', '', 'Use the rsync shell of the bridge config for Orix. Then run `campaign.py stage` on each host (README).', ''])
 
 

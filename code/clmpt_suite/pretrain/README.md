@@ -3,9 +3,12 @@
 ComplEx (rank 400, N3, sparse Adagrad, batch 1000) on a modality graph with a configurable seed
 (0 to 9) and exact full-state resume. The objective, initialization and batch-order algorithm are
 those of `code/clmpt_boundary/train.py`; seed 0 follows that trainer's initialization and order on
-the same graph. No result in this repository has been produced by this package yet.
+the same graph. Run completion is established by each retained campaign receipt, not this guide.
 
-```
+From the repository root:
+
+```bash
+cd code/clmpt_suite/pretrain
 python make_config.py --protocol protocols/suite-pretrain-v1.json --purpose qualification --experiment-id ID \
   --data-dir GRAPH_DIR --recipe-id plr0.4-n3r0.05-u633450 --seed 1 --maximum-steps 40 --output run.json
 python train.py --config run.json --output RUN_DIR [--allocation-stop-at UNIXTIME]

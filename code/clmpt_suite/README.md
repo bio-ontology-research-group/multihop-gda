@@ -3,10 +3,12 @@
 This directory runs CLMPT suite campaigns on a Slurm cluster. The query engine lives in `query/`,
 the ComplEx engine in `pretrain/` and the dataset preparation in `data/`, each with its own README.
 The root files here stage a campaign, run each trajectory in resumable three-hour allocations,
-select checkpoints and record every decision. No result has been produced by this package yet.
+select checkpoints and record every decision. Production execution is implemented in `production_ops/`; run-specific completion
+and scientific acceptance are recorded in the retained campaign receipts.
 
 The implemented campaign is Stage 0 qualification and the Stage 1/2 second-stage hyperparameter
-search. The production suite (Stages 3 to 6) is planned by `production.py` but not yet launchable.
+search. The production suite (Stages 3 to 6) is planned by `production.py` and executed through
+[production operations](production_ops/README.md).
 
 ## Hyperparameter search design
 

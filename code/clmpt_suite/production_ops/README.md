@@ -1,9 +1,13 @@
+> These retained controllers target the original two-cluster setup. They are not
+> portable launchers. Configure site paths, scheduler policies and storage permissions
+> before use; ordinary reproduction can invoke the workers directly.
+
 # production_ops: production execution of the CLMPT suite
 
 Runs the production units after the query HPO has frozen its common recipe. There are 109 ComplEx
 pretraining units, run on a GPU cluster with H100s, and 185 query units, run on a second Slurm
 cluster. A workstation bridge moves model-only exports from the pretraining site to the query site
-and archives the query results back. No result has been produced by this package yet.
+and archives the query results back. Completion and scientific acceptance must be checked against the retained run receipts.
 
 ## Units
 
@@ -116,8 +120,8 @@ worker process (`bridge.py transfer`).
   deletes archived HPO score archives and model-only exports only with
   `release_current_hpo_reportables_after_verified_archive`. It never touches any other campaign or
   any directory production reuses.
-- **Deferred analyses.** Robert replay and native baseline replay are recorded as not started. They
-  are later analyses of the archived TEST matrices.
+- **Deferred analyses.** Bias replay and native baseline replay are separate analyses of the archived
+  TEST matrices. Their completion cannot be inferred from training receipts.
 
 ## Per-unit TEST inference
 

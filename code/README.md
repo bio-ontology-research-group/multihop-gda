@@ -1,5 +1,8 @@
 # Code
 
+Start with the [current reproduction guide](../docs/multihop-reproduction.md).
+This directory contains both current workers and frozen historical diagnostics.
+
 Active tools live under `code/`. [Code layout](../docs/code_layout.md) maps the
 existing packages and their former locations.
 
@@ -21,7 +24,9 @@ profiles. Complete pool score coverage is required. Evaluation and the
 acceptance/GO JSON receipt. Their `--help` documents the required paths.
 The latter changes upstream candidate discovery to an explicit complete gene
 domain and preserves upstream graph, checkpoint and readout procedures.
-Preparation is implemented; production baseline scoring has not been launched.
+For the patient-specific variant workflow and aggregation entry points, see
+[the baseline guide](embedpvp_baselines/README.md). This generic gene-pool evaluator
+is not the final patient-variant evaluator.
 
 ## Compositional gene–disease association (`compositional_gda/`)
 
@@ -300,7 +305,9 @@ shortlisted full-state continuations and the checkpoint transfer workflow.
 The [suite orchestration guide](clmpt_suite/README.md) describes staging a campaign,
 the qualification of exact pause and resume, the 18-screen query hyperparameter
 search with separately selected raw and calibrated checkpoints, the recorded
-common-recipe decision and the production plan. No result has been produced yet.
+common-recipe decision and the production plan. The implemented production
+execution and inference path is documented in
+[production operations](clmpt_suite/production_ops/README.md).
 
 The runtime qualification also requires safe deadlines in every allocation. The
 in-job read of the scheduler's overtime grace is retried a bounded number of times,
