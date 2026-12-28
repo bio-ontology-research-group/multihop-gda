@@ -393,11 +393,12 @@ class Sampler:
         self.offset = int(state['offset'])
         self.generator.bit_generator.state = state['generator']
 
-    def negatives(self, known):
+    def negatives(self, known, pool=None):
         collected = []
         size = 0
         while size < self.negative_sample_size:
-            draw = self.generator.integers(self.index.num_entities, size=self.negative_sample_size * 2)
+            draw = (self.generator.integers(self.index.num_entities, size=self.negative_sample_size * 2)
+                    if pool is None else self.generator.choice(pool, size=self.negative_sample_size * 2))
             draw = draw[~np.isin(draw, known)]
             collected.append(draw)
             size += draw.size
@@ -434,7 +435,9 @@ class Sampler:
         for row, query in enumerate(queries):
             known = self.index.answer_set(query)
             positives[row] = known[self.generator.integers(len(known))]
-            negatives[row] = self.negatives(known)
+            relation = int(np.asarray(self.index.relations[query]).reshape(-1)[-1])
+            pool = getattr(self.index, 'negative_pools', {}).get(relation)
+            negatives[row] = self.negatives(known, pool)
         return (self.index.heads[queries].astype(np.int64),
                 self.index.relations[queries].astype(np.int64).reshape(len(queries), -1),
                 positives, negatives, self.index.weights[queries])

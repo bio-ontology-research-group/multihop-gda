@@ -33,7 +33,7 @@ SOURCES = {
 }
 
 METHODS = ('transe', 'q2b', 'betae', 'geometre')
-MEMBERSHIP_MODES = ('original', 'sign_corrected')
+MEMBERSHIP_MODES = ('original', 'sign_corrected', 'disabled')
 
 METHOD_DEFAULTS = {
     'transe': {'gamma': 24.0},
@@ -234,6 +234,7 @@ class GeometrEPath(PathModel):
     the box inclusion distance between each entity's raw query box and its own
     answer point. ``'sign_corrected'`` minimises softplus(d) and changes nothing
     else; it is an experimental correction, not a reconstruction of a paper formula.
+    'disabled' removes the membership auxiliary without changing point scoring.
     The ``*_neg_*`` relation tables are omitted: the source creates them after all
     used tables and only negation queries read them.
     """
@@ -291,6 +292,8 @@ class GeometrEPath(PathModel):
                                        self.alpha, corner=True)
 
     def auxiliary_losses(self):
+        if self.membership_mode == 'disabled':
+            return {}
         distance = self.membership_distance()
         sign = 1.0 if self.membership_mode == 'original' else -1.0
         return {'membership': -F.logsigmoid(sign * distance).mean()}

@@ -48,6 +48,7 @@ BASE_DEFAULTS = {
     'learning_rate': 1e-4, 'validation_diseases': 32, 'aggregation_weight': 0.5, 'query_chunk': 1024,
     'score_chunk_elements': 2 ** 25, 'checkpoint_every_steps': 100, 'checkpoint_every_seconds': 900.0,
     'deterministic': True, 'name': None, 'auxiliary': None, 'auxiliary_slots': 0,
+    'negative_sampling': 'all_entities',
 }
 
 AUXILIARY = {
@@ -85,12 +86,18 @@ PAUSE_REQUEST = {'signal': None}
 def protocol(config):
     """The protocol record of a configuration; ``PROTOCOL`` itself when no auxiliary group is set."""
     mode = config['auxiliary']
+    base_protocol = dict(PROTOCOL)
+    if config.get('negative_sampling') == 'candidate_gene_answers':
+        base_protocol['negatives'] = ('uniform frozen candidate genes when the final relation is inverse:associated_with; '
+                                      'uniform all entities otherwise; remove complete known answer set')
+    if config.get('membership_mode') == 'disabled':
+        base_protocol['geometre_membership'] = 'disabled; experimental loss ablation; point-answer score unchanged'
     if mode is None:
-        return PROTOCOL
+        return base_protocol
     groups = [name for name, _ in AUXILIARY[mode]['groups']]
     share = config['auxiliary_slots'] // len(groups)
     base = config['batch_size'] - config['auxiliary_slots']
-    return {**PROTOCOL,
+    return {**base_protocol,
             'training_queries': (f'fixed per-update composition: {base} queries from all (head, relation) one-hop '
                                  f'queries of graph.npz, inverse relations included, plus {share} from each of '
                                  f'{groups} ({AUXILIARY_DESCRIPTIONS[mode]})'),
@@ -98,9 +105,10 @@ def protocol(config):
             'auxiliary_sampling': ('each group has its own sampler and random stream; each wraps into its next epoch '
                                    'so every update has exactly batch_size queries; one uniform positive per query '
                                    'from its answer set'),
-            'auxiliary_negatives': 'uniform entities with the full answer set of the query removed (union for two-hop)',
-            'auxiliary_loss': ('one loss over the concatenated group logits with the source subsampling weights; '
-                               'GeometrE membership term computed once per update'),
+            'auxiliary_negatives': base_protocol['negatives'] + '; full union for two-hop',
+            'auxiliary_loss': ('one loss over the concatenated group logits with the source subsampling weights; ' +
+                               ('GeometrE membership term disabled' if config.get('membership_mode') == 'disabled' else
+                                 'GeometrE membership term computed once per update')),
             'reference_mixture_deviation': ('KGReasoning samples query structures from one proportional pool; this '
                                             'diagnostic uses a fixed quota per group')}
 
@@ -149,6 +157,8 @@ def resolve_config(raw, config_path):
     slots = config['auxiliary_slots']
     if not isinstance(slots, int) or isinstance(slots, bool):
         raise ValueError('auxiliary_slots must be an integer')
+    if config['negative_sampling'] not in ('all_entities', 'candidate_gene_answers'):
+        raise ValueError('negative_sampling must be all_entities or candidate_gene_answers')
     if config['auxiliary'] is None:
         if slots != 0:
             raise ValueError('auxiliary_slots must be 0 when auxiliary is null')
@@ -219,6 +229,7 @@ class Run:
         self.data = PreparedData(data_dir)
         self.diseases, self.rows = self.data.validation_panel(config['validation_diseases'])
         self.groups, self.training_queries = self.training_groups()
+        self.configure_negative_pools()
         self.identity = self.build_identity()
         self.identity_sha256 = canonical_sha(self.identity)
         self.total = config['steps']
@@ -262,11 +273,36 @@ class Run:
             record['two_hop_checks'] = verify_two_hop(self.data, self.index, groups[1][1], groups[2][1])
         return [group[:4] for group in groups], record
 
+    def configure_negative_pools(self):
+        """Use the frozen candidate genes only for semantically gene-answer queries."""
+        self.negative_pool_identity = None
+        self.gene_ids = np.asarray([self.data.entities[name] for name in self.data.candidates], dtype=np.int64)
+        if self.config['negative_sampling'] == 'all_entities':
+            return
+        if self.groups is None:
+            raise ValueError('candidate_gene_answers currently requires an explicit auxiliary mixture')
+        relation = self.data.relations['inverse:associated_with']
+        pool = self.gene_ids
+        for _, index, _, _ in self.groups:
+            index.negative_pools = {relation: pool}
+            final_relations = np.asarray(index.relations).reshape(len(index), -1)[:, -1]
+            for query in np.flatnonzero(final_relations == relation):
+                known = index.answer_set(query)
+                if not np.isin(known, pool).all():
+                    raise ValueError('Gene-answer query contains an answer outside frozen candidate genes')
+                if len(known) >= len(pool):
+                    raise ValueError('Gene negative pool exhausted by known answers')
+        self.negative_pool_identity = {'mode': 'candidate_gene_answers',
+                                       'gene_answer_final_relation': 'inverse:associated_with',
+                                       'candidate_count': len(pool), 'candidate_ids_sha256': canonical_sha(pool.tolist()),
+                                       'other_relations': 'unchanged uniform all entities',
+                                       'filter': 'complete known answer union'}
+
     def build_identity(self):
         identity = {
             'format': 'compositional-gda-run/1',
             'config': {key: value for key, value in self.config.items() if key != 'data_dir'},
-            'method_label': METHOD_LABELS[self.config['method']],
+            'method_label': METHOD_LABELS[self.config['method']] + ('; membership auxiliary disabled' if self.config.get('membership_mode') == 'disabled' else ''),
             'protocol': protocol(self.config),
             'data': {'identity_sha256': self.data.identity_sha256, 'files': self.data.file_digests},
             'validation_panel': {'diseases': self.diseases, 'rows': len(self.rows)},
@@ -277,6 +313,8 @@ class Run:
         }
         if self.training_queries is not None:
             identity['training_queries'] = self.training_queries
+        if self.negative_pool_identity is not None:
+            identity['negative_sampling'] = self.negative_pool_identity
         return identity
 
     def path(self, name):
@@ -410,7 +448,14 @@ class Run:
         """
         device = self.device
         parts = []
+        negative_records = {}
         for name, anchors, relations, positives, negatives, weights in self.sampler.next_batch():
+            if self.config['negative_sampling'] == 'candidate_gene_answers':
+                gene_queries = relations[:, -1] == self.data.relations['inverse:associated_with']
+                negative_records[name] = {'negative_count': int(negatives.size),
+                                          'negative_gene_count': int(np.isin(negatives, self.gene_ids).sum()),
+                                          'candidate_gene_pool_queries': int(gene_queries.sum()),
+                                          'candidate_gene_pool_negative_draws': int(gene_queries.sum()) * self.config['negative_sample_size']}
             anchors, relations, positives, negatives = (torch.as_tensor(array).to(device)
                                                         for array in (anchors, relations, positives, negatives))
             weights = torch.as_tensor(weights).to(device)
@@ -429,7 +474,7 @@ class Run:
                 records[name] = {'queries': int(weight.numel()), 'query_loss': float(loss),
                                  'positive_loss': float(positive_loss), 'negative_loss': float(negative_loss),
                                  'weight_sum': float(weight.sum()), 'weight_share': float(weight.sum()) / total_weight,
-                                 **positions[name]}
+                                 **positions[name], **negative_records.get(name, {})}
         return positive_logit, negative_logit, weights, records
 
     def train_step(self, step):
